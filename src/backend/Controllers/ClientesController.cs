@@ -63,11 +63,22 @@ namespace Parking.Api.Controllers
         {
             var c = await _db.Clientes.FindAsync(id);
             if (c == null) return NotFound();
+
+            var existeOutroCliente = await _db.Clientes.AnyAsync(cliente =>
+                cliente.Id != id &&
+                cliente.Nome == dto.Nome &&
+                cliente.Telefone == dto.Telefone
+            );
+
+            if (existeOutroCliente)
+                return Conflict("Já existe outro cliente cadastrado com este nome e telefone.");
+
             c.Nome = dto.Nome;
             c.Telefone = dto.Telefone;
             c.Endereco = dto.Endereco;
             c.Mensalista = dto.Mensalista;
             c.ValorMensalidade = dto.ValorMensalidade;
+
             await _db.SaveChangesAsync();
             return Ok(c);
         }

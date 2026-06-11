@@ -1,9 +1,9 @@
-
 -- Seed PostgreSQL para o teste
 create extension if not exists "uuid-ossp";
 
 drop table if exists "public"."fatura_veiculo" cascade;
 drop table if exists "public"."fatura" cascade;
+drop table if exists "public"."veiculo_cliente_historico" cascade;
 drop table if exists "public"."veiculo" cascade;
 drop table if exists "public"."cliente" cascade;
 
@@ -25,6 +25,17 @@ create table "public"."veiculo"(
   data_inclusao timestamp not null default now(),
   cliente_id uuid not null references "public"."cliente"(id)
 );
+
+create table "public"."veiculo_cliente_historico"(
+  id uuid primary key default uuid_generate_v4(),
+  veiculo_id uuid not null references "public"."veiculo"(id) on delete cascade,
+  cliente_id uuid not null references "public"."cliente"(id) on delete cascade,
+  inicio timestamp not null default now(),
+  fim timestamp null
+);
+
+create index if not exists ix_veiculo_cliente_historico_veiculo_inicio
+on "public"."veiculo_cliente_historico"(veiculo_id, inicio);
 
 create table "public"."fatura"(
   id uuid primary key default uuid_generate_v4(),
@@ -51,7 +62,7 @@ insert into "public"."cliente"(id, nome, telefone, endereco, mensalista, valor_m
   ('44444444-4444-4444-4444-444444444444','Ana Paula','31966660004','Av. D, 101',false,null),
   ('55555555-5555-5555-5555-555555555555','Beatriz Melo','31955550005','Rua E, 202',true,209.90);
 
--- Veículos (inclui caso de troca no meio do mês 2025-08)
+-- Veículos
 insert into "public"."veiculo"(id, placa, modelo, ano, cliente_id, data_inclusao) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1','BRA1A23','Gol',2019,'11111111-1111-1111-1111-111111111111','2025-07-10'),
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2','RCH2B45','Onix',2020,'22222222-2222-2222-2222-222222222222','2025-07-15'),
@@ -62,9 +73,39 @@ insert into "public"."veiculo"(id, placa, modelo, ano, cliente_id, data_inclusao
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa7','HGF4P77','Corolla',2022,'55555555-5555-5555-5555-555555555555','2025-08-20'),
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa8','AAA1A11','Uno',2015,'22222222-2222-2222-2222-222222222222','2025-07-01');
 
--- Simula troca de cliente do veículo ABC1D23 em 2025-08-18 (meio do mês)
--- Antes: João (1111), Depois: Maria (2222)
-update "public"."veiculo" set cliente_id='22222222-2222-2222-2222-222222222222'
-where placa='ABC1D23';
-update "public"."veiculo" set data_inclusao='2025-08-18' where placa='ABC1D23';
--- BUG atual de faturamento usa o dono ATUAL (Maria) para competência 2025-08; candidato deve corrigir para foto na data de corte.
+-- Histórico inicial dos veículos sem troca
+insert into "public"."veiculo_cliente_historico"(veiculo_id, cliente_id, inicio, fim)
+select
+  id,
+  cliente_id,
+  data_inclusao,
+  null
+from "public"."veiculo"
+where placa <> 'ABC1D23';
+
+-- Simula troca de cliente do veículo ABC1D23 em 2025-08-18
+-- João teve o veículo de 01/08/2025 até 18/08/2025
+insert into "public"."veiculo_cliente_historico"(veiculo_id, cliente_id, inicio, fim)
+select
+  id,
+  '11111111-1111-1111-1111-111111111111',
+  '2025-08-01',
+  '2025-08-18'
+from "public"."veiculo"
+where placa = 'ABC1D23';
+
+-- Maria passou a ter o veículo a partir de 18/08/2025
+insert into "public"."veiculo_cliente_historico"(veiculo_id, cliente_id, inicio, fim)
+select
+  id,
+  '22222222-2222-2222-2222-222222222222',
+  '2025-08-18',
+  null
+from "public"."veiculo"
+where placa = 'ABC1D23';
+
+-- Atualiza o dono atual do veículo para Maria
+update "public"."veiculo"
+set cliente_id = '22222222-2222-2222-2222-222222222222',
+    data_inclusao = '2025-08-18'
+where placa = 'ABC1D23';

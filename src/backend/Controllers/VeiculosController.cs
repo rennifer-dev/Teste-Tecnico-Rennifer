@@ -32,14 +32,34 @@ namespace Parking.Api.Controllers
             if (!_placa.EhValida(placa)) return BadRequest("Placa inválida.");
             if (await _db.Veiculos.AnyAsync(v => v.Placa == placa)) return Conflict("Placa já existe.");
 
-            var v = new Veiculo { Placa = placa, Modelo = dto.Modelo, Ano = dto.Ano, ClienteId = dto.ClienteId };
-            _db.Veiculos.Add(v);
-            await _db.SaveChangesAsync();
-            return CreatedAtAction(nameof(GetById), new { id = v.Id }, v);
-        }
+            var agora = DateTime.UtcNow;
 
-        [HttpGet("{id:guid}")]
-        public async Task<IActionResult> GetById(Guid id)
+            var v = new Veiculo
+            {
+                Placa = placa,
+                Modelo = dto.Modelo,
+                Ano = dto.Ano,
+                ClienteId = dto.ClienteId,
+                DataInclusao = agora
+            };
+
+            _db.Veiculos.Add(v);
+
+            _db.VeiculoClienteHistoricos.Add(new VeiculoClienteHistorico
+            {
+                VeiculoId = v.Id,
+                ClienteId = dto.ClienteId,
+                Inicio = agora,
+                Fim = null
+            });
+
+            await _db.SaveChangesAsync();
+
+return CreatedAtAction(nameof(GetById), new { id = v.Id }, v);
+}
+
+[HttpGet("{id:guid}")]
+public async Task<IActionResult> GetById(Guid id)
         {
             var v = await _db.Veiculos.FindAsync(id);
             return v == null ? NotFound() : Ok(v);
@@ -55,12 +75,39 @@ namespace Parking.Api.Controllers
             if (!_placa.EhValida(placa)) return BadRequest("Placa inválida.");
             if (await _db.Veiculos.AnyAsync(x => x.Placa == placa && x.Id != id)) return Conflict("Placa já existe.");
 
-            v.Placa = placa;
-            v.Modelo = dto.Modelo;
-            v.Ano = dto.Ano;
-            v.ClienteId = dto.ClienteId; // troca de cliente permitida
-            await _db.SaveChangesAsync();
-            return Ok(v);
+            var clienteAnteriorId = v.ClienteId;
+var agora = DateTime.UtcNow;
+
+v.Placa = placa;
+v.Modelo = dto.Modelo;
+v.Ano = dto.Ano;
+
+if (clienteAnteriorId != dto.ClienteId)
+{
+    var historicoAtual = await _db.VeiculoClienteHistoricos
+        .Where(h => h.VeiculoId == v.Id && h.Fim == null)
+        .OrderByDescending(h => h.Inicio)
+        .FirstOrDefaultAsync();
+
+    if (historicoAtual != null)
+    {
+        historicoAtual.Fim = agora;
+    }
+
+    _db.VeiculoClienteHistoricos.Add(new VeiculoClienteHistorico
+    {
+        VeiculoId = v.Id,
+        ClienteId = dto.ClienteId,
+        Inicio = agora,
+        Fim = null
+    });
+
+    v.ClienteId = dto.ClienteId;
+}
+
+await _db.SaveChangesAsync();
+
+return Ok(v);
         }
 
         [HttpDelete("{id:guid}")]

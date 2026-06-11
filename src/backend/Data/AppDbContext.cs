@@ -12,6 +12,7 @@ namespace Parking.Api.Data
         public DbSet<Veiculo> Veiculos => Set<Veiculo>();
         public DbSet<Fatura> Faturas => Set<Fatura>();
         public DbSet<FaturaVeiculo> FaturasVeiculos => Set<FaturaVeiculo>();
+        public DbSet<VeiculoClienteHistorico> VeiculoClienteHistoricos => Set<VeiculoClienteHistorico>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -33,7 +34,7 @@ namespace Parking.Api.Data
             });
 
             modelBuilder.Entity<Veiculo>(e =>
-            {
+        {
                 e.ToTable("veiculo", "public");
                 e.HasKey(x => x.Id);
                 e.Property(x => x.Id).HasColumnName("id");
@@ -45,27 +46,49 @@ namespace Parking.Api.Data
                 e.HasIndex(x => x.Placa).IsUnique();
             });
 
-            modelBuilder.Entity<Fatura>(e =>
-            {
-                e.ToTable("fatura", "public");
-                e.HasKey(x => x.Id);
-                e.Property(x => x.Id).HasColumnName("id");
-                e.Property(x => x.Competencia).HasColumnName("competencia").IsRequired(); // yyyy-MM
-                e.Property(x => x.ClienteId).HasColumnName("cliente_id");
-                e.Property(x => x.Valor).HasColumnName("valor");
-                e.Property(x => x.CriadaEm).HasColumnName("criada_em");
-                e.Property(x => x.Observacao).HasColumnName("observacao");
-                e.HasMany(x => x.Veiculos).WithOne().HasForeignKey(x => x.FaturaId);
-                e.HasIndex(x => new { x.ClienteId, x.Competencia }).IsUnique();
-            });
+                    modelBuilder.Entity<VeiculoClienteHistorico>(e =>
+                    {
+                        e.ToTable("veiculo_cliente_historico", "public");
+                        e.HasKey(x => x.Id);
 
-            modelBuilder.Entity<FaturaVeiculo>(e =>
-            {
-                e.ToTable("fatura_veiculo", "public");
-                e.HasKey(x => new { x.FaturaId, x.VeiculoId });
-                e.Property(x => x.FaturaId).HasColumnName("fatura_id");
-                e.Property(x => x.VeiculoId).HasColumnName("veiculo_id");
-            });
-        }
-    }
+                        e.Property(x => x.Id).HasColumnName("id");
+                        e.Property(x => x.VeiculoId).HasColumnName("veiculo_id");
+                        e.Property(x => x.ClienteId).HasColumnName("cliente_id");
+                        e.Property(x => x.Inicio).HasColumnName("inicio");
+                        e.Property(x => x.Fim).HasColumnName("fim");
+
+                        e.HasOne(x => x.Veiculo)
+                            .WithMany()
+                            .HasForeignKey(x => x.VeiculoId);
+
+                        e.HasOne(x => x.Cliente)
+                            .WithMany()
+                            .HasForeignKey(x => x.ClienteId);
+
+                        e.HasIndex(x => new { x.VeiculoId, x.Inicio });
+                    });
+
+                    modelBuilder.Entity<Fatura>(e =>
+                    {
+                        e.ToTable("fatura", "public");
+                        e.HasKey(x => x.Id);
+                        e.Property(x => x.Id).HasColumnName("id");
+                        e.Property(x => x.Competencia).HasColumnName("competencia").IsRequired(); // yyyy-MM
+                        e.Property(x => x.ClienteId).HasColumnName("cliente_id");
+                        e.Property(x => x.Valor).HasColumnName("valor");
+                        e.Property(x => x.CriadaEm).HasColumnName("criada_em");
+                        e.Property(x => x.Observacao).HasColumnName("observacao");
+                        e.HasMany(x => x.Veiculos).WithOne().HasForeignKey(x => x.FaturaId);
+                        e.HasIndex(x => new { x.ClienteId, x.Competencia }).IsUnique();
+                    });
+
+                    modelBuilder.Entity<FaturaVeiculo>(e =>
+                    {
+                        e.ToTable("fatura_veiculo", "public");
+                        e.HasKey(x => new { x.FaturaId, x.VeiculoId });
+                        e.Property(x => x.FaturaId).HasColumnName("fatura_id");
+                        e.Property(x => x.VeiculoId).HasColumnName("veiculo_id");
+                    });
+                }
+            }
 }
